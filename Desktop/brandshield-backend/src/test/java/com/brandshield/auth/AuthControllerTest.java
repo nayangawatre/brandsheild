@@ -2,6 +2,7 @@ package com.brandshield.auth;
 
 import com.brandshield.auth.dto.LoginRequest;
 import com.brandshield.auth.dto.RegisterRequest;
+import com.brandshield.security.AdminBootstrapConfig;
 import com.brandshield.user.repository.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,9 @@ class AuthControllerTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private AdminBootstrapConfig adminBootstrapConfig;
+
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
@@ -42,6 +46,7 @@ class AuthControllerTest {
                 .apply(springSecurity())
                 .build();
         userRepository.deleteAll();
+        adminBootstrapConfig.ensureAdminUserExists();
     }
 
     @Test
@@ -103,5 +108,30 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.fullName").value("Rahul Patil"))
                 .andExpect(jsonPath("$.email").value("rahul@gmail.com"))
                 .andExpect(jsonPath("$.role").value("USER"));
+    }
+
+    @Test
+    void testFixedAdminLoginAndCheckEmail() throws Exception {
+        // Registered fixed admin email returns true
+        mockMvc.perform(get("/api/v1/auth/check-email")
+                        .param("email", "cyberonixsolutions@gmail.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registered").value(true));
+
+        // Unregistered email returns false
+        mockMvc.perform(get("/api/v1/auth/check-email")
+                        .param("email", "unknown@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registered").value(false));
+
+        // Fixed admin login succeeds with ADMIN role
+        LoginRequest adminLogin = new LoginRequest("cyberonixsolutions@gmail.com", "FCT@2026");
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(adminLogin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.user.email").value("cyberonixsolutions@gmail.com"))
+                .andExpect(jsonPath("$.user.role").value("ADMIN"));
     }
 }

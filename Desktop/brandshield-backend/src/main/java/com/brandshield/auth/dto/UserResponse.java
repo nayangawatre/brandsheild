@@ -7,5 +7,10 @@ public record UserResponse(
     UUID id,
     String fullName,
     String email,
-    Role role
-) {}
+    Role role,
+    boolean emailVerified
+) {
+    public UserResponse(UUID id, String fullName, String email, Role role) {
+        this(id, fullName, email, role, true);
+    }
+}

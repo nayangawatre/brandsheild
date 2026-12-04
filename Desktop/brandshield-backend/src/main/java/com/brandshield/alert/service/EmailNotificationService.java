@@ -23,8 +23,27 @@ public class EmailNotificationService {
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
-    @Value("${app.mail.from:alerts@brandshield.security}")
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Value("${app.mail.from:}")
     private String fromAddress;
+
+    @Value("${app.inquiry.notification-email:nayangawatre17@gmail.com}")
+    private String inquiryNotificationEmail;
+
+    private boolean hasSmtpCredentials() {
+        return mailSender != null
+                && mailUsername != null && !mailUsername.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
+    }
+
+    private String resolveFromAddress() {
+        if (fromAddress != null && !fromAddress.isBlank() && !"alerts@brandshield.security".equalsIgnoreCase(fromAddress)) {
+            return fromAddress;
+        }
+        return mailUsername;
+    }
 
     public EmailNotificationService(
             AuditLogService auditLogService,
@@ -91,9 +110,9 @@ public class EmailNotificationService {
         boolean sentViaSmtp = false;
         try {
             // If real SMTP credentials are provided, transmit real email over the internet
-            if (mailSender != null && mailUsername != null && !mailUsername.isBlank()) {
+            if (hasSmtpCredentials()) {
                 SimpleMailMessage mailMessage = new SimpleMailMessage();
-                mailMessage.setFrom(fromAddress.isBlank() ? mailUsername : fromAddress);
+                mailMessage.setFrom(resolveFromAddress());
                 mailMessage.setTo(recipientEmail);
                 mailMessage.setSubject(subject);
                 mailMessage.setText(body);
@@ -135,6 +154,122 @@ public class EmailNotificationService {
                     String.format("Failed email delivery to %s: %s", recipientEmail, ex.getMessage()),
                     "127.0.0.1"
             );
+        }
+    }
+
+    /**
+     * Sends a 6-digit registration verification OTP to the user's email address.
+     */
+    public void sendRegistrationOtpEmail(String recipientEmail, String otpCode) {
+        String subject = "BrandShield: Your Account Verification Code is " + otpCode;
+        String body = String.format("""
+            ================================================================================
+            BRANDSHIELD ACCOUNT VERIFICATION
+            ================================================================================
+            Welcome to BrandShield.
+
+            Your 6-digit email verification code is:
+
+                                  %s
+
+            This code expires in 10 minutes.
+            Enter this code on the registration verification screen to complete your registration.
+
+            If you did not register for BrandShield, please ignore this email.
+            ================================================================================
+            """, otpCode);
+
+        log.info("================================================================================");
+        log.info("[OTP VERIFICATION DISPATCH] Target: {}", recipientEmail);
+        log.info("[OTP CODE]: >>> {} <<<", otpCode);
+        log.info("================================================================================");
+
+        try {
+            if (hasSmtpCredentials()) {
+                SimpleMailMessage mailMessage = new SimpleMailMessage();
+                mailMessage.setFrom(resolveFromAddress());
+                mailMessage.setTo(recipientEmail);
+                mailMessage.setSubject(subject);
+                mailMessage.setText(body);
+                mailSender.send(mailMessage);
+                log.info("Registration OTP email successfully transmitted via SMTP to {}", recipientEmail);
+            } else {
+                log.info("SMTP credentials not configured. OTP printed to server log for local testing: {}", otpCode);
+            }
+        } catch (Exception e) {
+            log.warn("SMTP delivery attempt failed for {} (OTP code is still valid: {}): {}", recipientEmail, otpCode, e.getMessage());
+        }
+    }
+
+    /**
+     * Dispatches an email notification for a new enterprise access inquiry.
+     */
+    public void sendAccessInquiryNotification(
+            String applicantName,
+            String applicantEmail,
+            String phoneNumber,
+            String companyName,
+            String companyWebsite,
+            String message) {
+
+        String targetAdminEmail = (inquiryNotificationEmail != null && !inquiryNotificationEmail.isBlank())
+                ? inquiryNotificationEmail
+                : "nayangawatre17@gmail.com";
+        String subject = String.format("BrandShield: New Access Inquiry from %s (%s)", applicantName, companyName);
+        String body = String.format("""
+            ================================================================================
+            BRANDSHIELD NEW ACCESS INQUIRY
+            ================================================================================
+            A new person has requested access to the BrandShield platform.
+
+            APPLICANT DETAILS:
+            - Full Name:        %s
+            - Email Address:    %s
+            - Mobile / Phone:   %s
+
+            COMPANY DETAILS:
+            - Company Name:     %s
+            - Official Website: %s
+
+            INQUIRY MESSAGE / REQUIREMENTS:
+            %s
+
+            --------------------------------------------------------------------------------
+            Next Step: Review the inquiry and connect with the applicant.
+            Once approved, provision an account in the BrandShield Admin Console.
+            ================================================================================
+            """,
+            applicantName,
+            applicantEmail,
+            phoneNumber,
+            companyName,
+            (companyWebsite != null && !companyWebsite.isBlank()) ? companyWebsite : "N/A",
+            (message != null && !message.isBlank()) ? message : "None provided"
+        );
+
+        log.info("================================================================================");
+        log.info("[ACCESS INQUIRY DISPATCH] Forwarding to: {}", targetAdminEmail);
+        log.info("[APPLICANT]: {} | Email: {} | Phone: {}", applicantName, applicantEmail, phoneNumber);
+        log.info("[COMPANY]: {} | Website: {}", companyName, companyWebsite);
+        log.info("================================================================================");
+
+        try {
+            if (hasSmtpCredentials()) {
+                SimpleMailMessage mailMessage = new SimpleMailMessage();
+                mailMessage.setFrom(resolveFromAddress());
+                mailMessage.setTo(targetAdminEmail);
+                if (applicantEmail != null && !applicantEmail.isBlank()) {
+                    mailMessage.setReplyTo(applicantEmail);
+                }
+                mailMessage.setSubject(subject);
+                mailMessage.setText(body);
+                mailSender.send(mailMessage);
+                log.info("Access inquiry successfully dispatched via SMTP to {}", targetAdminEmail);
+            } else {
+                log.warn("REAL EMAIL NOT SENT: spring.mail.username or spring.mail.password (Gmail App Password) is empty! Inquiry saved to DB and logged only. Configure SMTP credentials to deliver email to {}", targetAdminEmail);
+            }
+        } catch (Exception e) {
+            log.error("Failed to transmit access inquiry email to {}: {}", targetAdminEmail, e.getMessage(), e);
         }
     }
 }

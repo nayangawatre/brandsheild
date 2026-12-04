@@ -4,12 +4,14 @@ import com.brandshield.admin.dto.UpdateUserStatusRequest;
 import com.brandshield.admin.repository.AuditLogRepository;
 import com.brandshield.auth.dto.LoginRequest;
 import com.brandshield.auth.dto.RegisterRequest;
+import com.brandshield.security.AdminBootstrapConfig;
 import com.brandshield.security.CustomUserDetails;
 import com.brandshield.security.jwt.JwtService;
 import com.brandshield.user.entity.Role;
 import com.brandshield.user.entity.User;
 import com.brandshield.user.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +48,9 @@ class AdminControllerTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private AdminBootstrapConfig adminBootstrapConfig;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private String normalUserToken;
@@ -81,6 +86,11 @@ class AdminControllerTest {
         adminUser.setEnabled(true);
         adminUser = userRepository.save(adminUser);
         adminToken = jwtService.generateToken(new CustomUserDetails(adminUser));
+    }
+
+    @AfterEach
+    void restoreFixedAdmin() {
+        adminBootstrapConfig.ensureAdminUserExists();
     }
 
     @Test

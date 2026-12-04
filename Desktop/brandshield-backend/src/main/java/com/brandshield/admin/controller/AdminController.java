@@ -1,19 +1,24 @@
 package com.brandshield.admin.controller;
 
+import com.brandshield.admin.dto.AdminCreateUserRequest;
 import com.brandshield.admin.dto.AdminOverviewStatsResponse;
 import com.brandshield.admin.dto.AdminUserSummaryResponse;
 import com.brandshield.admin.dto.AuditLogResponse;
+import com.brandshield.admin.dto.UpdateInquiryStatusRequest;
 import com.brandshield.admin.dto.UpdateUserStatusRequest;
 import com.brandshield.admin.service.AdminService;
 import com.brandshield.admin.service.AuditLogService;
 import com.brandshield.brand.dto.BrandResponse;
+import com.brandshield.inquiry.dto.InquiryResponse;
 import com.brandshield.security.CustomUserDetails;
 import com.brandshield.threat.dto.ThreatResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,6 +46,17 @@ public class AdminController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
         return adminService.getAllUsers(pageable);
+    }
+
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AdminUserSummaryResponse createUser(
+            @AuthenticationPrincipal CustomUserDetails adminDetails,
+            @Valid @RequestBody AdminCreateUserRequest request,
+            HttpServletRequest servletRequest) {
+
+        String ipAddress = servletRequest.getRemoteAddr();
+        return adminService.createUser(adminDetails.getUser().getId(), request, ipAddress);
     }
 
     @PatchMapping("/users/{userId}/status")
@@ -73,5 +89,23 @@ public class AdminController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
         return auditLogService.getAuditLogs(pageable);
+    }
+
+    @GetMapping("/inquiries")
+    public Page<InquiryResponse> getAllInquiries(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+
+        return adminService.getAllInquiries(pageable);
+    }
+
+    @PatchMapping("/inquiries/{id}/status")
+    public InquiryResponse updateInquiryStatus(
+            @AuthenticationPrincipal CustomUserDetails adminDetails,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateInquiryStatusRequest request,
+            HttpServletRequest servletRequest) {
+
+        String ipAddress = servletRequest.getRemoteAddr();
+        return adminService.updateInquiryStatus(adminDetails.getUser().getId(), id, request.status(), ipAddress);
     }
 }

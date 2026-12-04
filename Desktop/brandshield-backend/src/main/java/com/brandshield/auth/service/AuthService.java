@@ -52,25 +52,31 @@ public class AuthService {
         }
 
         User user = new User();
-
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
-        user.setPassword(
-                passwordEncoder.encode(request.password())
-        );
-
-        // Never accept the role from the registration request.
+        user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
         user.setEnabled(true);
+        user.setEmailVerified(true);
 
         User savedUser = userRepository.save(user);
 
-        CustomUserDetails userDetails =
-                new CustomUserDetails(savedUser);
-
+        CustomUserDetails userDetails = new CustomUserDetails(savedUser);
         String token = jwtService.generateToken(userDetails);
 
-        return buildAuthResponse(token, savedUser);
+        return buildAuthResponse(
+                token,
+                savedUser,
+                false,
+                "Account created successfully");
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isEmailRegistered(String email) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        return userRepository.existsByEmail(email.trim().toLowerCase());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -95,25 +101,30 @@ public class AuthService {
 
         String token = jwtService.generateToken(userDetails);
 
-        return buildAuthResponse(token, user);
+        return buildAuthResponse(token, user, false, null);
     }
 
     private AuthResponse buildAuthResponse(
             String token,
-            User user) {
+            User user,
+            boolean otpRequired,
+            String message) {
 
         UserResponse userResponse = new UserResponse(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
-                user.getRole()
+                user.getRole(),
+                user.isEmailVerified()
         );
 
         return new AuthResponse(
                 token,
                 "Bearer",
                 86400,
-                userResponse
+                userResponse,
+                otpRequired,
+                message
         );
     }
 }

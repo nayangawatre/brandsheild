@@ -1,23 +1,27 @@
 package com.brandshield.admin.service;
 
+import com.brandshield.admin.dto.AdminCreateUserRequest;
 import com.brandshield.admin.dto.AdminOverviewStatsResponse;
 import com.brandshield.admin.dto.AdminUserSummaryResponse;
 import com.brandshield.admin.dto.UpdateUserStatusRequest;
 import com.brandshield.alert.repository.AlertRepository;
 import com.brandshield.brand.dto.BrandResponse;
-import com.brandshield.brand.entity.Brand;
 import com.brandshield.brand.entity.BrandStatus;
 import com.brandshield.brand.repository.BrandRepository;
 import com.brandshield.exception.ResourceNotFoundException;
+import com.brandshield.inquiry.dto.InquiryResponse;
+import com.brandshield.inquiry.entity.InquiryStatus;
+import com.brandshield.inquiry.service.InquiryService;
 import com.brandshield.threat.dto.ThreatResponse;
 import com.brandshield.threat.entity.Severity;
-import com.brandshield.threat.entity.Threat;
 import com.brandshield.threat.entity.ThreatStatus;
 import com.brandshield.threat.repository.ThreatRepository;
+import com.brandshield.user.entity.Role;
 import com.brandshield.user.entity.User;
 import com.brandshield.user.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,18 +35,24 @@ public class AdminService {
     private final ThreatRepository threatRepository;
     private final AlertRepository alertRepository;
     private final AuditLogService auditLogService;
+    private final InquiryService inquiryService;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminService(
             UserRepository userRepository,
             BrandRepository brandRepository,
             ThreatRepository threatRepository,
             AlertRepository alertRepository,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            InquiryService inquiryService,
+            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.brandRepository = brandRepository;
         this.threatRepository = threatRepository;
         this.alertRepository = alertRepository;
         this.auditLogService = auditLogService;
+        this.inquiryService = inquiryService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +104,47 @@ public class AdminService {
                         brandRepository.countByUserId(user.getId()),
                         user.getCreatedAt()
                 ));
+    }
+
+    @Transactional
+    public AdminUserSummaryResponse createUser(
+            UUID adminUserId,
+            AdminCreateUserRequest request,
+            String ipAddress) {
+
+        String email = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("A user with email " + email + " already exists");
+        }
+
+        User user = new User();
+        user.setFullName(request.fullName().trim());
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRole(request.role() != null ? request.role() : Role.USER);
+        user.setEnabled(true);
+        user.setEmailVerified(true);
+
+        User saved = userRepository.save(user);
+
+        auditLogService.logAction(
+                adminUserId,
+                "ADMIN_CREATE_USER",
+                "USER",
+                saved.getId().toString(),
+                String.format("Admin provisioned account for %s (%s) with role %s", saved.getFullName(), saved.getEmail(), saved.getRole()),
+                ipAddress
+        );
+
+        return new AdminUserSummaryResponse(
+                saved.getId(),
+                saved.getFullName(),
+                saved.getEmail(),
+                saved.getRole(),
+                saved.isEnabled(),
+                0L,
+                saved.getCreatedAt()
+        );
     }
 
     @Transactional
@@ -173,5 +224,31 @@ public class AdminService {
                         threat.getDetectedAt(),
                         threat.getUpdatedAt()
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<InquiryResponse> getAllInquiries(Pageable pageable) {
+        return inquiryService.getAllInquiries(pageable);
+    }
+
+    @Transactional
+    public InquiryResponse updateInquiryStatus(
+            UUID adminUserId,
+            UUID inquiryId,
+            InquiryStatus status,
+            String ipAddress) {
+
+        InquiryResponse updated = inquiryService.updateInquiryStatus(inquiryId, status);
+
+        auditLogService.logAction(
+                adminUserId,
+                "UPDATE_INQUIRY_STATUS",
+                "INQUIRY",
+                inquiryId.toString(),
+                String.format("Admin updated inquiry status to %s", status),
+                ipAddress
+        );
+
+        return updated;
     }
 }
