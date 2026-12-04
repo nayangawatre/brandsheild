@@ -6,7 +6,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 
 // Pages
 import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
+import LoginPassword from './pages/auth/LoginPassword';
+import InquiryForm from './pages/auth/InquiryForm';
 import Dashboard from './pages/dashboard/Dashboard';
 import BrandList from './pages/brands/BrandList';
 import BrandForm from './pages/brands/BrandForm';
@@ -23,7 +24,9 @@ export default function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/login/password" element={<LoginPassword />} />
+            <Route path="/register" element={<Navigate to="/inquire" replace />} />
+            <Route path="/inquire" element={<InquiryForm />} />
 
             {/* Protected Application Routes */}
             <Route

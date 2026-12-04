@@ -18,12 +18,14 @@ export default function BrandDetail() {
   const [stats, setStats] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [activeOnly, setActiveOnly] = useState(true);
+  const [purging, setPurging] = useState(false);
 
-  const fetchBrand = async () => {
+  const fetchBrand = async (onlyActive = activeOnly) => {
     try {
       const [brandRes, threatsRes, statsRes] = await Promise.all([
         api.get(`/brands/${id}`),
-        api.get(`/threats/brand/${id}`),
+        api.get(`/threats/brand/${id}?activeOnly=${onlyActive}`),
         api.get(`/threats/stats/${id}`),
       ]);
       setBrand(brandRes.data);
@@ -38,8 +40,26 @@ export default function BrandDetail() {
   };
 
   useEffect(() => {
-    fetchBrand();
-  }, [id]);
+    fetchBrand(activeOnly);
+  }, [id, activeOnly]);
+
+  const handleToggleActiveOnly = (checked) => {
+    setActiveOnly(checked);
+  };
+
+  const handlePurgeInactive = async () => {
+    if (!confirm('Remove non-resolving/inactive candidates from database? Only live active websites will be preserved.')) return;
+    setPurging(true);
+    try {
+      await api.delete(`/threats/brand/${id}/inactive`);
+      toast.success('Purged inactive variations successfully');
+      fetchBrand(activeOnly);
+    } catch {
+      toast.error('Failed to purge inactive variations');
+    } finally {
+      setPurging(false);
+    }
+  };
 
   const handleScan = async () => {
     setScanning(true);
@@ -181,19 +201,55 @@ export default function BrandDetail() {
 
       {/* Threats table */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <HiExclamationTriangle className="text-orange-400" />
-          Detected Threats ({threats.length})
-        </h2>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <HiExclamationTriangle className="text-orange-400" />
+              Detected Threats ({threats.length})
+            </h2>
+            {activeOnly && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-900/40 text-emerald-300 border border-emerald-600/50">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Filtered: Active Live Hosts
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(e) => handleToggleActiveOnly(e.target.checked)}
+                className="w-4 h-4 rounded text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500"
+              />
+              <span>Only Active Websites</span>
+            </label>
+
+            <button
+              onClick={handlePurgeInactive}
+              disabled={purging}
+              title="Clean dead NXDOMAIN speculative records from database"
+              className="px-3 py-1 text-xs font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              {purging ? 'Purging...' : 'Purge Inactive'}
+            </button>
+          </div>
+        </div>
 
         {threats.length === 0 ? (
-          <p className="text-gray-400 text-center py-8">No threats detected yet. Run a scan to check.</p>
+          <p className="text-gray-400 text-center py-8">
+            {activeOnly
+              ? 'No active live websites detected for this brand yet. Run a scan to discover active lookalike hosts.'
+              : 'No threats detected yet. Run a scan to check.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-gray-400 border-b border-gray-700">
-                  <th className="pb-3 pr-4">Target</th>
+                  <th className="pb-3 pr-4">Target Website</th>
+                  <th className="pb-3 pr-4">Network Status</th>
                   <th className="pb-3 pr-4">Type</th>
                   <th className="pb-3 pr-4">Severity</th>
                   <th className="pb-3 pr-4">Score</th>
@@ -203,8 +259,36 @@ export default function BrandDetail() {
               <tbody className="divide-y divide-gray-700">
                 {threats.map((threat) => (
                   <tr key={threat.id} className="hover:bg-gray-750">
-                    <td className="py-3 pr-4 text-white font-mono text-xs">{threat.targetValue}</td>
-                    <td className="py-3 pr-4 text-gray-300">{threat.type}</td>
+                    <td className="py-3 pr-4 text-white font-mono text-xs">
+                      <div className="font-semibold text-blue-300 flex items-center gap-1.5">
+                        <a
+                          href={threat.targetValue.startsWith('http') ? threat.targetValue : `http://${threat.targetValue}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:underline"
+                        >
+                          {threat.targetValue} ↗
+                        </a>
+                      </div>
+                      {threat.details && (
+                        <p className="text-gray-400 text-[11px] truncate max-w-md mt-0.5" title={threat.details}>
+                          {threat.details}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      {threat.isLive !== false ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-600/50">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                          Active Host
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-800 text-gray-400 border border-gray-700">
+                          Unregistered
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4 text-gray-300">{threat.threatType || threat.type || 'TYPOSQUATTING'}</td>
                     <td className="py-3 pr-4">
                       <span
                         className={`px-2 py-0.5 rounded text-xs font-medium ${
@@ -220,7 +304,7 @@ export default function BrandDetail() {
                         {threat.severity}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 text-white font-semibold">{threat.score}</td>
+                    <td className="py-3 pr-4 text-white font-semibold">{threat.threatScore ?? threat.score ?? 0}</td>
                     <td className="py-3 text-gray-400">{threat.status}</td>
                   </tr>
                 ))}

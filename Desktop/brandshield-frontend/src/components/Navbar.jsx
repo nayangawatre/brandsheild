@@ -23,33 +23,59 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="bg-gray-800 border-b border-gray-700 px-6 py-3 flex items-center justify-between">
-      <Link to="/dashboard" className="flex items-center gap-2 text-white font-bold text-xl">
-        <HiShieldCheck className="text-blue-400 text-2xl" />
-        BrandShield
+    <nav className="sticky top-0 z-40 bg-slate-950/75 backdrop-blur-xl border-b border-slate-800/80 px-6 py-3.5 flex items-center justify-between shadow-lg shadow-black/20">
+      {/* Brand Logo & Name */}
+      <Link to="/dashboard" className="flex items-center gap-2.5 group">
+        <div className="w-9 h-9 rounded-lg bg-[#0f1a3d] border border-slate-700/80 flex items-center justify-center group-hover:border-cyan-500/60 transition-colors">
+          <HiShieldCheck className="text-cyan-400 text-xl" />
+        </div>
+        <div className="flex flex-col">
+          <span className="text-base font-semibold tracking-tight text-white leading-none">
+            Brand<span className="text-cyan-400">Shield</span>
+          </span>
+          <span className="text-[10px] tracking-wide text-slate-400 mt-0.5">
+            Defense Console
+          </span>
+        </div>
       </Link>
 
-      <div className="flex items-center gap-4">
-        <Link to="/alerts" className="relative text-gray-300 hover:text-white transition">
+      {/* Right Controls */}
+      <div className="flex items-center gap-5">
+        {/* Alerts Bell with Ping indicator */}
+        <Link
+          to="/alerts"
+          className="relative p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent hover:border-slate-700/60 transition-all duration-200"
+          title="Security Alerts"
+        >
           <HiBell className="text-xl" />
           {unreadCount > 0 && (
-            <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-              {unreadCount > 9 ? '9+' : unreadCount}
+            <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-4.5 w-4.5 bg-red-500 text-white text-[10px] font-bold items-center justify-center">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
             </span>
           )}
         </Link>
 
-        <div className="text-sm text-gray-300">
-          <span className="text-white font-medium">{user?.fullName}</span>
-          <span className="ml-2 px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300">
-            {user?.role}
+        {/* User Profile Pill */}
+        <div className="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-full py-1.5 pl-3 pr-3.5 shadow-xs">
+          <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-[11px] font-bold text-white shadow-xs">
+            {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
+          </div>
+          <span className="text-xs font-medium text-slate-200 max-w-[120px] truncate">
+            {user?.fullName || 'User'}
+          </span>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950/80 text-blue-300 border border-blue-800/60 uppercase tracking-wider">
+            {user?.role || 'USER'}
           </span>
         </div>
 
+        {/* Logout Button */}
         <button
           onClick={handleLogout}
-          className="text-gray-400 hover:text-red-400 transition"
-          title="Logout"
+          className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all duration-200 cursor-pointer"
+          title="Sign Out"
         >
           <HiArrowRightOnRectangle className="text-xl" />
         </button>

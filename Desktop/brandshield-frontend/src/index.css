@@ -1,1 +1,95 @@
 @import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #061329;
+    color: #ffffff;
+    overflow-x: hidden;
+    font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.04);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-in-up-delayed {
+  animation: fade-in-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 7s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+/* Reduced Motion Override (WCAG 2.2.2 compliance) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-fade-in-up-delayed,
+  .animate-pulse-glow {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Enterprise Dark Glassmorphism & BrandShield Color Palette */
+.glass-card {
+  background: rgba(5, 24, 50, 0.88);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(0, 212, 245, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 212, 245, 0.22),
+    inset 0 -1px 0 rgba(0, 169, 214, 0.12),
+    0 24px 60px -12px rgba(0, 0, 0, 0.78),
+    0 0 42px -12px rgba(0, 212, 245, 0.24);
+}
+
+.glass-input {
+  background: rgba(6, 19, 41, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 212, 245, 0.25);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.glass-input:focus {
+  background: rgba(8, 26, 53, 0.9);
+  border-color: #00D4F5;
+  box-shadow:
+    0 0 0 3px rgba(0, 212, 245, 0.2),
+    inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.glass-card-hover {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-3px);
+  border-color: rgba(0, 212, 245, 0.5);
+  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.75), 0 0 28px -4px rgba(0, 212, 245, 0.28);
+}

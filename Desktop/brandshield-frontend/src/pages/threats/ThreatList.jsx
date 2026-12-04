@@ -24,6 +24,7 @@ export default function ThreatList() {
   const [targetUrl, setTargetUrl] = useState('');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [activeOnly, setActiveOnly] = useState(true);
 
   // Intelligence Modal State
   const [intelModalOpen, setIntelModalOpen] = useState(false);
@@ -48,7 +49,7 @@ export default function ThreatList() {
       });
   }, []);
 
-  // Load threats whenever selected brand changes
+  // Load threats whenever selected brand or activeOnly filter changes
   const fetchThreats = async () => {
     if (!selectedBrandId) {
       setThreats([]);
@@ -57,7 +58,7 @@ export default function ThreatList() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/threats/brand/${selectedBrandId}`);
+      const res = await api.get(`/threats/brand/${selectedBrandId}?activeOnly=${activeOnly}`);
       setThreats(extractPageContent(res.data));
     } catch {
       toast.error('Failed to load threats');
@@ -70,7 +71,7 @@ export default function ThreatList() {
     if (selectedBrandId) {
       fetchThreats();
     }
-  }, [selectedBrandId]);
+  }, [selectedBrandId, activeOnly]);
 
   // On-demand analyze
   const handleAnalyze = async (e) => {
@@ -172,9 +173,9 @@ export default function ThreatList() {
       </div>
 
       {/* Quick Analyze Form */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg">
+      <div className="glass-card rounded-2xl p-6">
         <h2 className="text-md font-semibold text-white mb-2 flex items-center gap-2">
-          <HiMagnifyingGlass className="text-blue-400" />
+          <HiMagnifyingGlass className="text-cyan-400" />
           On-Demand Threat Inspection
         </h2>
         <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row gap-3 mt-3">
@@ -183,13 +184,13 @@ export default function ThreatList() {
             value={targetUrl}
             onChange={(e) => setTargetUrl(e.target.value)}
             placeholder="Enter suspicious domain or URL (e.g. apple-login-security.xyz)"
-            className="flex-1 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2.5 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex-1 glass-input rounded-xl px-4 py-2.5 text-white placeholder-slate-400 text-sm focus:outline-none"
             required
           />
           <button
             type="submit"
             disabled={analyzing || !selectedBrandId}
-            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2"
+            className="bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 text-slate-950 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
             {analyzing ? 'Inspecting...' : 'Analyze Target'}
           </button>
@@ -203,7 +204,20 @@ export default function ThreatList() {
           <span>Filters:</span>
         </div>
 
-        <div className="flex flex-wrap gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2 text-sm text-gray-200 cursor-pointer select-none bg-gray-700/60 hover:bg-gray-700 px-3 py-1 rounded-md border border-gray-600 transition">
+            <input
+              type="checkbox"
+              checked={activeOnly}
+              onChange={(e) => setActiveOnly(e.target.checked)}
+              className="w-4 h-4 rounded text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500"
+            />
+            <span className="font-medium text-xs text-emerald-400 flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              Only Active Websites
+            </span>
+          </label>
+
           <div className="flex items-center gap-2">
             <span className="text-gray-400">Severity:</span>
             <select
@@ -254,7 +268,8 @@ export default function ThreatList() {
             <table className="w-full text-left text-sm text-gray-300">
               <thead className="bg-gray-750 text-gray-400 uppercase text-xs border-b border-gray-700">
                 <tr>
-                  <th className="px-6 py-4">Target Value</th>
+                  <th className="px-6 py-4">Target Website</th>
+                  <th className="px-6 py-4">Network Status</th>
                   <th className="px-6 py-4">Type</th>
                   <th className="px-6 py-4">Score</th>
                   <th className="px-6 py-4">Severity</th>
@@ -264,77 +279,100 @@ export default function ThreatList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-700">
-                {filteredThreats.map((threat) => (
-                  <tr key={threat.id} className="hover:bg-gray-750/70 transition">
-                    <td className="px-6 py-4 font-mono font-medium text-white break-all max-w-xs">
-                      {threat.targetValue}
-                    </td>
-                    <td className="px-6 py-4 text-xs">
-                      <span className="bg-gray-700 text-gray-300 px-2.5 py-1 rounded">
-                        {threat.type}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-white">{threat.score}</span>
-                        <div className="w-16 bg-gray-700 rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={`h-full ${
-                              threat.score >= 80
-                                ? 'bg-red-500'
-                                : threat.score >= 60
-                                ? 'bg-orange-500'
-                                : threat.score >= 40
-                                ? 'bg-yellow-500'
-                                : 'bg-green-500'
-                            }`}
-                            style={{ width: `${Math.min(100, threat.score)}%` }}
-                          />
+                {filteredThreats.map((threat) => {
+                  const score = threat.threatScore ?? threat.score ?? 0;
+                  const type = threat.threatType || threat.type || 'TYPOSQUATTING';
+                  return (
+                    <tr key={threat.id} className="hover:bg-gray-750/70 transition">
+                      <td className="px-6 py-4 font-mono font-medium text-white break-all max-w-xs">
+                        <a
+                          href={threat.targetValue.startsWith('http') ? threat.targetValue : `http://${threat.targetValue}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-400 hover:underline"
+                        >
+                          {threat.targetValue} ↗
+                        </a>
+                      </td>
+                      <td className="px-6 py-4">
+                        {threat.isLive !== false ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-600/50">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Active Host
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-800 text-gray-400 border border-gray-700">
+                            Unregistered
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-xs">
+                        <span className="bg-gray-700 text-gray-300 px-2.5 py-1 rounded">
+                          {type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white">{score}</span>
+                          <div className="w-16 bg-gray-700 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className={`h-full ${
+                                score >= 80
+                                  ? 'bg-red-500'
+                                  : score >= 60
+                                  ? 'bg-orange-500'
+                                  : score >= 40
+                                  ? 'bg-yellow-500'
+                                  : 'bg-green-500'
+                              }`}
+                              style={{ width: `${Math.min(100, score)}%` }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                          threat.severity === 'CRITICAL'
-                            ? 'bg-red-900/60 text-red-400 border border-red-800'
-                            : threat.severity === 'HIGH'
-                            ? 'bg-orange-900/60 text-orange-400 border border-orange-800'
-                            : threat.severity === 'MEDIUM'
-                            ? 'bg-yellow-900/60 text-yellow-400 border border-yellow-800'
-                            : 'bg-green-900/60 text-green-400 border border-green-800'
-                        }`}
-                      >
-                        {threat.severity}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <select
-                        value={threat.status}
-                        onChange={(e) => handleStatusChange(threat.id, e.target.value)}
-                        className="bg-gray-700 text-xs text-white rounded-md px-2.5 py-1 border border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                      >
-                        <option value="DETECTED">DETECTED</option>
-                        <option value="INVESTIGATING">INVESTIGATING</option>
-                        <option value="CONFIRMED">CONFIRMED</option>
-                        <option value="FALSE_POSITIVE">FALSE POSITIVE</option>
-                        <option value="MITIGATED">MITIGATED</option>
-                      </select>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <button
-                        onClick={() => handleInspectIntelligence(threat.targetValue)}
-                        className="px-3 py-1.5 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition"
-                        title="View DNS, RDAP, CT and HTML Analysis"
-                      >
-                        <HiEye /> Inspect
-                      </button>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-gray-400 whitespace-nowrap">
-                      {new Date(threat.detectedAt).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                            threat.severity === 'CRITICAL'
+                              ? 'bg-red-900/60 text-red-400 border border-red-800'
+                              : threat.severity === 'HIGH'
+                              ? 'bg-orange-900/60 text-orange-400 border border-orange-800'
+                              : threat.severity === 'MEDIUM'
+                              ? 'bg-yellow-900/60 text-yellow-400 border border-yellow-800'
+                              : 'bg-green-900/60 text-green-400 border border-green-800'
+                          }`}
+                        >
+                          {threat.severity}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <select
+                          value={threat.status}
+                          onChange={(e) => handleStatusChange(threat.id, e.target.value)}
+                          className="bg-gray-700 text-xs text-white rounded-md px-2.5 py-1 border border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                        >
+                          <option value="DETECTED">DETECTED</option>
+                          <option value="INVESTIGATING">INVESTIGATING</option>
+                          <option value="CONFIRMED">CONFIRMED</option>
+                          <option value="FALSE_POSITIVE">FALSE POSITIVE</option>
+                          <option value="MITIGATED">MITIGATED</option>
+                        </select>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <button
+                          onClick={() => handleInspectIntelligence(threat.targetValue)}
+                          className="px-3 py-1.5 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+                          title="View DNS, RDAP, CT and HTML Analysis"
+                        >
+                          <HiEye /> Inspect
+                        </button>
+                      </td>
+                      <td className="px-6 py-4 text-xs text-gray-400 whitespace-nowrap">
+                        {threat.detectedAt ? new Date(threat.detectedAt).toLocaleDateString() : 'Recent'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

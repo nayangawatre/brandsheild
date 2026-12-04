@@ -96,7 +96,7 @@ export default function BrandForm() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500"></div>
+        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-cyan-500"></div>
       </div>
     );
   }
@@ -104,97 +104,111 @@ export default function BrandForm() {
   return (
     <div className="max-w-2xl mx-auto">
       <Toaster position="top-right" />
-      <h1 className="text-2xl font-bold mb-6">{isEditing ? 'Edit Brand' : 'Add New Brand'}</h1>
+      <h1 className="text-2xl font-bold mb-6 text-white tracking-tight">{isEditing ? 'Edit Brand' : 'Add New Brand'}</h1>
 
-      <form onSubmit={handleSubmit} className="bg-gray-800 border border-gray-700 rounded-xl p-8 space-y-5">
+      <form onSubmit={handleSubmit} className="relative rounded-2xl p-8 glass-card space-y-5">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Brand Name *</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+            Brand Name *
+          </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-            placeholder="e.g. Hotel Three Leaves"
+            className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 text-sm focus:outline-none"
+            placeholder="e.g. Demo Brand"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Official Website *</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+            Official Website *
+          </label>
           <input
             type="text"
             value={officialWebsite}
             onChange={(e) => setOfficialWebsite(e.target.value)}
             required
-            className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-            placeholder="e.g. https://hotelthreeleaves.com"
+            className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 text-sm focus:outline-none"
+            placeholder="https://example.com"
           />
-          <p className="text-xs text-gray-400 mt-1">Your legitimate corporate website URL</p>
+          <p className="text-xs text-slate-400 mt-1">Your legitimate corporate website URL</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Industry</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+              Industry
+            </label>
             <input
               type="text"
               value={industry}
               onChange={(e) => setIndustry(e.target.value)}
-              className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-              placeholder="e.g. Hospitality / Tourism"
+              className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 text-sm focus:outline-none"
+              placeholder="e.g. Technology / SaaS"
             />
           </div>
 
           {isEditing && (
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Status</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+                Status
+              </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2.5 glass-input rounded-xl text-white text-sm focus:outline-none"
               >
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PAUSED">PAUSED</option>
-                <option value="ARCHIVED">ARCHIVED</option>
+                <option value="ACTIVE" className="bg-slate-900">ACTIVE</option>
+                <option value="PAUSED" className="bg-slate-900">PAUSED</option>
+                <option value="ARCHIVED" className="bg-slate-900">ARCHIVED</option>
               </select>
             </div>
           )}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Description</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+            Description
+          </label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
-            className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none text-sm"
-            placeholder="Brief description of the brand"
+            className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 resize-none text-sm focus:outline-none"
+            placeholder="e.g. Demo corporate brand and online identity"
           />
         </div>
 
         {!isEditing && (
           <>
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Keywords (comma-separated)</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+                Keywords (comma-separated)
+              </label>
               <input
                 type="text"
                 value={keywords}
                 onChange={(e) => setKeywords(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                placeholder="e.g. hotel, three leaves, suites"
+                className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 text-sm focus:outline-none"
+                placeholder="e.g. demo, brand, portal"
               />
-              <p className="text-xs text-gray-400 mt-1">Associated brand keywords to flag suspicious registrations</p>
+              <p className="text-xs text-slate-400 mt-1">Associated brand keywords to flag suspicious registrations</p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Official Domains (comma-separated)</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-200 mb-1.5">
+                Official Domains (comma-separated)
+              </label>
               <input
                 type="text"
                 value={officialDomains}
                 onChange={(e) => setOfficialDomains(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                placeholder="e.g. hotelthreeleaves.com, hotelthreeleaves.in"
+                className="w-full px-4 py-2.5 glass-input rounded-xl text-white placeholder-slate-400 text-sm focus:outline-none"
+                placeholder="example.com, demo.com"
               />
-              <p className="text-xs text-gray-400 mt-1">Domains owned by you (whitelisted from threat scans)</p>
+              <p className="text-xs text-slate-400 mt-1">Domains owned by you (whitelisted from threat scans)</p>
             </div>
           </>
         )}
@@ -203,14 +217,14 @@ export default function BrandForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 text-white font-medium px-6 py-2.5 rounded-lg transition text-sm"
+            className="bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 text-slate-950 font-semibold px-6 py-2.5 rounded-xl transition-colors text-sm cursor-pointer"
           >
             {submitting ? 'Saving...' : isEditing ? 'Update Brand' : 'Create Brand'}
           </button>
           <button
             type="button"
             onClick={() => navigate('/brands')}
-            className="bg-gray-700 hover:bg-gray-600 text-white px-6 py-2.5 rounded-lg transition text-sm"
+            className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white px-6 py-2.5 rounded-xl transition text-sm cursor-pointer"
           >
             Cancel
           </button>
