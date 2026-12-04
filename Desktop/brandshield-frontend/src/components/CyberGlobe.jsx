@@ -1,86 +1,78 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { feature } from 'topojson-client';
+import worldCountries from 'world-atlas/countries-110m.json';
 
-// Detailed continent contours (lat, lon) for crisp halftone & coastline rendering
-const CONTINENT_CONTOURS = [
-  // North America
-  [
-    [70, -162], [71, -135], [68, -95], [62, -76], [53, -56], [45, -62], [41, -70],
-    [35, -75], [26, -80], [29, -85], [29, -95], [21, -97], [21, -87], [15, -84],
-    [9, -78], [14, -92], [19, -104], [24, -110], [32, -117], [40, -124],
-    [49, -125], [58, -137], [60, -150], [65, -166], [70, -162]
-  ],
-  // Greenland
-  [
-    [82, -32], [78, -18], [70, -22], [60, -44], [66, -54], [76, -68], [82, -50], [82, -32]
-  ],
-  // South America
-  [
-    [11, -74], [10, -62], [5, -52], [-1, -48], [-5, -35], [-13, -38], [-23, -42],
-    [-34, -53], [-42, -64], [-54, -68], [-52, -74], [-40, -73], [-22, -70],
-    [-12, -77], [-4, -81], [4, -77], [11, -74]
-  ],
-  // Europe
-  [
-    [70, 26], [65, 25], [60, 22], [55, 20], [54, 14], [52, 5], [48, -4],
-    [43, -9], [36, -6], [37, -1], [41, 2], [43, 6], [44, 12], [40, 18],
-    [38, 22], [41, 29], [46, 31], [55, 32], [62, 30], [68, 18], [70, 26]
-  ],
-  // UK & Ireland
-  [
-    [58, -5], [57, -2], [53, 0], [51, 1], [50, -5], [54, -5], [58, -5]
-  ],
-  // Africa
-  [
-    [35, -6], [37, 10], [32, 15], [31, 32], [22, 37], [12, 44], [11, 51],
-    [2, 45], [-10, 40], [-20, 35], [-28, 32], [-34, 24], [-34, 18],
-    [-22, 14], [-12, 13], [-2, 9], [4, 7], [5, -4], [7, -12],
-    [15, -17], [23, -16], [31, -10], [35, -6]
-  ],
-  // Madagascar
-  [
-    [-12, 49], [-18, 49], [-25, 47], [-24, 44], [-16, 45], [-12, 49]
-  ],
-  // Asia & India
-  [
-    [73, 42], [74, 80], [76, 105], [72, 135], [69, 172], [62, 168], [55, 160],
-    [54, 140], [45, 136], [39, 128], [35, 128], [38, 122], [31, 122],
-    [23, 117], [21, 107], [14, 109], [9, 105], [13, 100], [2, 103],
-    [8, 98], [16, 97], [22, 91], [19, 85], [12, 80], [8, 77],
-    [16, 73], [22, 69], [25, 62], [26, 56], [29, 48], [20, 41],
-    [13, 44], [16, 54], [24, 58], [30, 48], [36, 36], [41, 29],
-    [45, 38], [55, 40], [65, 42], [73, 42]
-  ],
-  // Japan
-  [
-    [45, 142], [42, 144], [38, 141], [35, 139], [33, 130], [35, 134], [40, 140], [45, 142]
-  ],
-  // Australia
-  [
-    [-12, 131], [-12, 137], [-16, 138], [-11, 142], [-18, 146], [-26, 153],
-    [-35, 151], [-38, 145], [-35, 136], [-32, 126], [-34, 115], [-22, 114],
-    [-16, 123], [-12, 131]
-  ],
-  // Indonesia / Southeast Asia Islands
-  [
-    [5, 96], [1, 103], [-6, 106], [-8, 115], [-6, 120], [1, 124], [6, 117], [5, 96]
-  ],
-  // Philippines
-  [
-    [18, 121], [14, 122], [8, 126], [6, 122], [13, 120], [18, 121]
-  ],
-  // New Zealand
-  [
-    [-35, 174], [-41, 176], [-46, 168], [-42, 171], [-37, 174], [-35, 174]
-  ],
-];
+// Decode real Natural Earth country & continent polygons once
+const COUNTRIES_GEO = feature(worldCountries, worldCountries.objects.countries);
 
-// Generate high-resolution equirectangular cyber halftone texture matching reference Earth
+// Trace a GeoJSON polygon (handling antimeridian crossings & polar ring safely)
+function traceGeoPolygon(ctx, rings, texW, texH) {
+  const lonToX = (lon) => ((lon + 180) / 360) * texW;
+  const latToY = (lat) => ((90 - lat) / 180) * texH;
+
+  rings.forEach((ring) => {
+    if (!ring || ring.length === 0) return;
+
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      if (ring[i][0] < minLon) minLon = ring[i][0];
+      if (ring[i][0] > maxLon) maxLon = ring[i][0];
+    }
+
+    const isPolarCap = maxLon - minLon > 350 && ring.every(([, lat]) => lat < -50);
+    if (isPolarCap) {
+      ctx.moveTo(lonToX(ring[0][0]), latToY(ring[0][1]));
+      for (let i = 1; i < ring.length; i++) {
+        const [prevLon] = ring[i - 1];
+        const [lon, lat] = ring[i];
+        if (Math.abs(lon - prevLon) > 180) {
+          ctx.lineTo(lonToX(prevLon), texH);
+          ctx.lineTo(lonToX(lon), texH);
+        }
+        ctx.lineTo(lonToX(lon), latToY(lat));
+      }
+      ctx.closePath();
+      return;
+    }
+
+    const unwrapped = [ring[0]];
+    for (let i = 1; i < ring.length; i++) {
+      let [lon, lat] = ring[i];
+      const prevLon = unwrapped[i - 1][0];
+      while (lon - prevLon > 180) lon -= 360;
+      while (lon - prevLon < -180) lon += 360;
+      unwrapped.push([lon, lat]);
+    }
+
+    [-texW, 0, texW].forEach((offsetX) => {
+      ctx.moveTo(lonToX(unwrapped[0][0]) + offsetX, latToY(unwrapped[0][1]));
+      for (let i = 1; i < unwrapped.length; i++) {
+        ctx.lineTo(lonToX(unwrapped[i][0]) + offsetX, latToY(unwrapped[i][1]));
+      }
+      ctx.closePath();
+    });
+  });
+}
+
+function drawWorldLandmasses(ctx, texW, texH) {
+  ctx.beginPath();
+  COUNTRIES_GEO.features.forEach((feat) => {
+    const geom = feat.geometry;
+    if (!geom) return;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+    polys.forEach((rings) => traceGeoPolygon(ctx, rings, texW, texH));
+  });
+  ctx.fill('evenodd');
+}
+
+// Generate high-resolution equirectangular cyber halftone texture with real countries & continents
 function createCyberEarthTexture() {
   const texW = 2048;
   const texH = 1024;
 
-  // 1. Landmass mask canvas
+  // 1. Real-world landmass mask canvas
   const maskCanvas = document.createElement('canvas');
   maskCanvas.width = texW;
   maskCanvas.height = texH;
@@ -92,17 +84,7 @@ function createCyberEarthTexture() {
   const latToY = (lat) => ((90 - lat) / 180) * texH;
 
   mCtx.fillStyle = '#ffffff';
-  CONTINENT_CONTOURS.forEach((poly) => {
-    mCtx.beginPath();
-    poly.forEach(([lat, lon], idx) => {
-      const x = lonToX(lon);
-      const y = latToY(lat);
-      if (idx === 0) mCtx.moveTo(x, y);
-      else mCtx.lineTo(x, y);
-    });
-    mCtx.closePath();
-    mCtx.fill();
-  });
+  drawWorldLandmasses(mCtx, texW, texH);
 
   const maskData = mCtx.getImageData(0, 0, texW, texH).data;
 
@@ -140,21 +122,11 @@ function createCyberEarthTexture() {
 
   // Subtle glowing landmass fill
   ctx.fillStyle = 'rgba(0, 145, 255, 0.18)';
-  CONTINENT_CONTOURS.forEach((poly) => {
-    ctx.beginPath();
-    poly.forEach(([lat, lon], idx) => {
-      const x = lonToX(lon);
-      const y = latToY(lat);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fill();
-  });
+  drawWorldLandmasses(ctx, texW, texH);
 
-  // Crisp fine digital halftone micro-dots inside continents
-  const stepX = 6;
-  const stepY = 6;
+  // Crisp fine digital halftone micro-dots inside real country & continent shapes
+  const stepX = 5;
+  const stepY = 5;
   for (let y = 0; y < texH; y += stepY) {
     const lat = 90 - (y / texH) * 180;
     // Compensate horizontal spacing near poles
@@ -164,7 +136,7 @@ function createCyberEarthTexture() {
     for (let x = 0; x < texW; x += adjStepX) {
       const idx = (y * texW + x) * 4;
       if (maskData[idx] > 128) {
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
         ctx.fillRect(x, y, 2.2, 2.2);
       }
     }
