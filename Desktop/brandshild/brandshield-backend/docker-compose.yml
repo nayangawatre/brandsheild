@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: brandshield-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-brandshield_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Nayan}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-brandshield_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: .
+    container_name: brandshield-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-brandshield_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-Nayan}
+      JWT_SECRET: ${JWT_SECRET:-p+wn0PGq3U9y7C/MnVPfnYOthZW11C0DdufjN+Fi+jg=}
+      JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      APP_CORS_ALLOWED_ORIGIN_PATTERNS: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:-http://localhost:*,http://127.0.0.1:*}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      APP_MAIL_FROM: ${APP_MAIL_FROM:-}
+      APP_INQUIRY_NOTIFICATION_EMAIL: ${APP_INQUIRY_NOTIFICATION_EMAIL:-nayangawatre17@gmail.com}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-cyberonixsolutions@gmail.com}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-FCT@2026}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

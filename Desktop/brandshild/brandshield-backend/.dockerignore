@@ -1,0 +1,10 @@
+target/
+bin/
+.git
+.settings/
+.vscode/
+.classpath
+.project
+*.log
+temp_*
+.env
